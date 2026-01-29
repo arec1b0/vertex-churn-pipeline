@@ -1,0 +1,41 @@
+name: Build and Deploy to Vertex AI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: us-central1
+  GCS_BUCKET_NAME: ${{ secrets.GCS_BUCKET_NAME }}
+  REPO_NAME: vertex-churn-repo
+  IMAGE_NAME: churn-training
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Authenticate via Service Account Key (simplest for portfolio)
+      # In production, Workload Identity Federation is preferred
+      - name: 'Google Auth'
+        uses: 'google-github-actions/auth@v2'
+        with:
+          credentials_json: '${{ secrets.GCP_SA_KEY }}'
+
+      - name: 'Set up Cloud SDK'
+        uses: 'google-github-actions/setup-gcloud@v2'
+
+      # Submit the build to Cloud Build
+      - name: 'Submit Cloud Build'
+        run: |
+          gcloud builds submit --config cloudbuild.yaml \
+            --substitutions=_REGION=$GCP_REGION,_REPO_NAME=$REPO_NAME,_IMAGE_NAME=$IMAGE_NAME,_BUCKET_NAME=$GCS_BUCKET_NAME

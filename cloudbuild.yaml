@@ -1,0 +1,45 @@
+steps:
+  # 1. Build the Docker image for Training
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Build Training Image'
+    args: ['build', '-t', '$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_IMAGE_NAME:$SHORT_SHA', '.']
+
+  # 2. Push the Docker image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Push Training Image'
+    args: ['push', '$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_IMAGE_NAME:$SHORT_SHA']
+
+  # 3. Add 'latest' tag and push again (for easier referencing during dev)
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Tag Latest'
+    args: ['tag', '$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_IMAGE_NAME:$SHORT_SHA', '$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_IMAGE_NAME:latest']
+
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'Push Latest'
+    args: ['push', '$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/$_IMAGE_NAME:latest']
+
+  # 4. Compile the Pipeline
+  # We install uv, sync dependencies, and run the compilation script
+  - name: 'python:3.10-slim'
+    id: 'Compile Pipeline'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        pip install uv && uv sync
+        uv run python -m vertex_churn_pipeline.pipelines.compile
+    # This generates 'churn_pipeline.json' in the workspace
+
+  # 5. Upload Pipeline Template to GCS
+  - name: 'gcr.io/cloud-builders/gsutil'
+    id: 'Upload Pipeline Template'
+    args: ['cp', 'churn_pipeline.json', 'gs://$_BUCKET_NAME/templates/churn_pipeline_$SHORT_SHA.json']
+
+substitutions:
+  _REGION: 'us-central1'
+  _REPO_NAME: 'vertex-churn-repo'
+  _IMAGE_NAME: 'churn-training'
+  _BUCKET_NAME: 'your-bucket-name' # This will be overridden by the trigger
+
+options:
+  logging: CLOUD_LOGGING_ONLY
