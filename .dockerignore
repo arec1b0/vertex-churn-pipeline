@@ -1,0 +1,28 @@
+# Version control
+.git
+.github
+
+# Python cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Dependencies (installed fresh in container)
+.venv
+venv
+env
+
+# IDE
+.vscode
+.idea
+
+# Local configs and data
+local_data
+secrets
+.env
+Dockerfile
+README.md
+notebooks
+infrastructure
+tests
